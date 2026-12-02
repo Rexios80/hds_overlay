@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:js_interop';
+import 'dart:convert';
 
+import 'package:web/web.dart' as web;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-import 'firebase_client.dart';
 import 'models.dart';
 import 'store.dart';
 
@@ -12,97 +12,135 @@ abstract class LiveConnection {
   Future<void> stop();
 }
 
-class RtdConnection implements LiveConnection {
-  RtdConnection(this.store, this.client);
+bool get _isLocalHost {
+  final host = web.window.location.hostname;
+  return host == 'localhost' || host == '127.0.0.1';
+}
+
+class CloudSocketConnection implements LiveConnection {
+  CloudSocketConnection(this.store);
+
+  static const _collisionCloseCode = 4009;
+  static const _baseRetryDelay = Duration(seconds: 2);
+  static const _maxRetryDelay = Duration(seconds: 30);
+  static const _stableConnectionDuration = Duration(seconds: 10);
 
   final AppStore store;
-  final FirebaseClient client;
-  JSFunction? _messageCallback;
-  JSFunction? _connectedCallback;
-  DatabaseReference? _messageRef;
-  DatabaseReference? _connectedRef;
-  var _stopped = false;
+  var _stopped = true;
+  WebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _subscription;
+  Timer? _retry;
+  var _retryDelay = _baseRetryDelay;
+  DateTime? _connectedAt;
 
   @override
   Future<void> start() async {
     _stopped = false;
-    if (client.usingLocalEmulators) {
-      store.addLog(LogLevel.hdsCloud, 'Using local Firebase emulators');
+    _retryDelay = _baseRetryDelay;
+    if (_isLocalHost) {
+      store.addLog(LogLevel.hdsCloud, 'Using local HDS Cloud server');
     }
     store.addLog(LogLevel.hdsCloud, 'Connecting to HDS Cloud...');
-    await client.ensureSignedIn();
-    if (_stopped) return;
-    final overlayId = await _claim(store.overlayId);
-    if (_stopped) return;
-    _listen(overlayId);
+    await _connect();
   }
 
-  FirebaseDatabase get _database => firebase.database();
+  Future<void> _connect() async {
+    if (_stopped) return;
+    final uri = Uri(
+      scheme: _isLocalHost ? 'ws' : 'wss',
+      host: _isLocalHost ? '127.0.0.1' : 'cloud.hds.dev',
+      port: _isLocalHost ? 8787 : null,
+      path: '/overlays/${store.overlayId}',
+      queryParameters: {'token': store.cloudToken},
+    );
+    final channel = WebSocketChannel.connect(uri);
+    _channel = channel;
+    try {
+      await channel.ready;
+    } catch (_) {
+      if (_stopped || _channel != channel) return;
+      _channel = null;
+      _scheduleRetry(wasConnected: false);
+      return;
+    }
+    if (_stopped || _channel != channel) {
+      unawaited(channel.sink.close());
+      return;
+    }
+    if (channel.closeCode != null) {
+      _handleClose(channel);
+      return;
+    }
+    _connectedAt = DateTime.now();
+    store.addLog(LogLevel.hdsCloud, 'Connected to HDS Cloud');
+    _subscription = channel.stream.listen(
+      _onMessage,
+      onDone: () => _handleClose(channel),
+      onError: (_) {},
+    );
+  }
 
-  Future<String> _claim(String overlayId) async {
-    final uidRef = _database.ref('overlays/$overlayId/uid');
-    final raw = await uidRef.once('value').toDart;
-    final snapshot = DataSnapshot(raw! as JSObject);
-    final existing = snapshot.val()?.dartify()?.toString();
-    if (snapshot.exists() && existing != client.uid) {
+  void _onMessage(dynamic raw) {
+    if (raw is! String) return;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(raw);
+    } catch (_) {
+      return;
+    }
+    if (decoded is! Map) return;
+    final source = decoded['s']?.toString() ?? dataSourceUnknown;
+    final type = decoded['t']?.toString() ?? '';
+    final reading = decoded['v']?.toString() ?? '';
+    store.ingest('$type:$reading', source);
+  }
+
+  void _handleClose(WebSocketChannel channel) {
+    if (_stopped || _channel != channel) return;
+    _channel = null;
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+    unawaited(channel.sink.close());
+    if (channel.closeCode == _collisionCloseCode) {
+      _connectedAt = null;
       store.addLog(LogLevel.error, 'HDS Cloud ID collision detected');
       store.addLog(LogLevel.error, 'Regenerating HDS Cloud ID...');
-      return _claim(store.regenerateOverlayId());
+      store.regenerateOverlayId();
+      _retryDelay = _baseRetryDelay;
+      unawaited(_connect());
+      return;
     }
-    if (!snapshot.exists()) {
-      store.addLog(LogLevel.hdsCloud, 'Registering with HDS Cloud...');
-      try {
-        await uidRef.set(client.uid?.toJS).toDart;
-        store.addLog(LogLevel.hdsCloud, 'Registered with HDS Cloud');
-      } catch (_) {
-        store.addLog(LogLevel.error, 'Unable to register with HDS Cloud');
-      }
+    final connectedAt = _connectedAt;
+    _connectedAt = null;
+    if (connectedAt != null &&
+        DateTime.now().difference(connectedAt) >= _stableConnectionDuration) {
+      _retryDelay = _baseRetryDelay;
     }
-    await _database
-        .ref('overlays/$overlayId/lastConnected')
-        .set(DateTime.now().toIso8601String().toJS)
-        .toDart;
-    return overlayId;
+    _scheduleRetry(wasConnected: connectedAt != null);
   }
 
-  void _listen(String overlayId) {
-    _messageRef = _database.ref('overlays/$overlayId/message');
-    var first = true;
-    _messageCallback = ((JSAny? raw) {
-      if (first) {
-        first = false;
-        return;
-      }
-      if (raw == null || raw.isUndefinedOrNull) return;
-      final value = DataSnapshot(raw as JSObject).val()?.dartify();
-      if (value is! Map) return;
-      final source = value['s']?.toString() ?? dataSourceUnknown;
-      final type = value['t']?.toString() ?? '';
-      final reading = value['v']?.toString() ?? '';
-      store.ingest('$type:$reading', source);
-    }).toJS;
-    _messageRef!.on('value', _messageCallback!);
-
-    _connectedRef = _database.ref('.info/connected');
-    _connectedCallback = ((JSAny? raw) {
-      if (raw == null || raw.isUndefinedOrNull) return;
-      final connected = DataSnapshot(raw as JSObject).val()?.dartify() == true;
-      store.addLog(
-        LogLevel.hdsCloud,
-        connected ? 'Connected to HDS Cloud' : 'Disconnected from HDS Cloud',
-      );
-    }).toJS;
-    _connectedRef!.on('value', _connectedCallback!);
+  void _scheduleRetry({required bool wasConnected}) {
+    if (_stopped) return;
+    if (wasConnected) {
+      store.addLog(LogLevel.hdsCloud, 'Disconnected from HDS Cloud');
+    }
+    _retry?.cancel();
+    final delay = _retryDelay;
+    final doubled = _retryDelay * 2;
+    _retryDelay = doubled > _maxRetryDelay ? _maxRetryDelay : doubled;
+    _retry = Timer(delay, () => unawaited(_connect()));
   }
 
   @override
   Future<void> stop() async {
     _stopped = true;
-    if (_messageCallback != null) _messageRef?.off('value', _messageCallback);
-    if (_connectedCallback != null)
-      _connectedRef?.off('value', _connectedCallback);
-    _messageCallback = null;
-    _connectedCallback = null;
+    _connectedAt = null;
+    _retry?.cancel();
+    _retry = null;
+    await _subscription?.cancel();
+    _subscription = null;
+    await _channel?.sink.close();
+    _channel = null;
   }
 }
 

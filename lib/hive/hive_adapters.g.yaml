@@ -147,10 +147,12 @@ types:
         index: 2
   FirebaseConfig:
     typeId: 6
-    nextIndex: 1
+    nextIndex: 2
     fields:
       overlayId:
         index: 0
+      cloudToken:
+        index: 1
   ChartWidgetProperties:
     typeId: 7
     nextIndex: 8

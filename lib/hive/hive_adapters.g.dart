@@ -378,15 +378,20 @@ class FirebaseConfigAdapter extends TypeAdapter<FirebaseConfig> {
     final fields = <int, dynamic>{
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
-    return FirebaseConfig(overlayId: fields[0] as String?);
+    return FirebaseConfig(
+      overlayId: fields[0] as String?,
+      cloudToken: fields[1] == null ? '' : fields[1] as String,
+    );
   }
 
   @override
   void write(BinaryWriter writer, FirebaseConfig obj) {
     writer
-      ..writeByte(1)
+      ..writeByte(2)
       ..writeByte(0)
-      ..write(obj.overlayId);
+      ..write(obj.overlayId)
+      ..writeByte(1)
+      ..write(obj.cloudToken);
   }
 
   @override
