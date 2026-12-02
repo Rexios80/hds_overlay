@@ -4,8 +4,6 @@ import 'dart:typed_data';
 
 import 'package:hive_ce/hive.dart';
 
-part 'adapters.dart';
-
 const colorWhite = 0xFFFFFFFF;
 const colorBlack = 0xFF000000;
 const colorTransparent = 0x00000000;
@@ -213,128 +211,121 @@ class Tuple2Double {
 class Settings extends HiveObject {
   static const defaultPort = 3476;
 
-  int port = defaultPort;
-  int overlayBackgroundColor = colorTransparent;
-  bool darkMode = false;
-  double? _overlayWidth;
-  double? _overlayHeight;
-  String? _clientName;
-  List<String>? _serverIps;
-  String? _serverIp;
-  bool? _hdsCloud;
-  int? _dataClearInterval;
-  bool? _rtdFallback;
+  Settings({
+    this.port = Settings.defaultPort,
+    this.overlayBackgroundColor = colorTransparent,
+    this.darkMode = false,
+    this.overlayWidth = 1280,
+    this.overlayHeight = 720,
+    this.serverIp = 'localhost',
+    this.hdsCloud = true,
+    this.dataClearInterval = 120,
+  });
 
-  double get overlayWidth => _overlayWidth ?? 1280;
-  set overlayWidth(double value) => _overlayWidth = value;
-
-  double get overlayHeight => _overlayHeight ?? 720;
-  set overlayHeight(double value) => _overlayHeight = value;
-
-  set clientName(String value) => _clientName = value;
-
-  String get serverIp => _serverIp ?? 'localhost';
-  set serverIp(String value) => _serverIp = value;
-
-  bool get hdsCloud => _hdsCloud ?? true;
-  set hdsCloud(bool value) => _hdsCloud = value;
-
-  int get dataClearInterval => _dataClearInterval ?? 120;
-  set dataClearInterval(int value) => _dataClearInterval = value;
+  int port;
+  int overlayBackgroundColor;
+  bool darkMode;
+  double overlayWidth;
+  double overlayHeight;
+  String serverIp;
+  bool hdsCloud;
+  int dataClearInterval;
 }
 
 class FirebaseConfig extends HiveObject {
-  late String overlayId;
+  String overlayId;
 
-  FirebaseConfig() {
-    generateOverlayId();
-  }
+  FirebaseConfig({String? overlayId})
+    : overlayId = overlayId ?? _generateOverlayId();
 
   void generateOverlayId() {
-    overlayId = Random.secure().nextInt(pow(2, 32).toInt()).toString();
+    overlayId = _generateOverlayId();
   }
+
+  static String _generateOverlayId() =>
+      Random.secure().nextInt(pow(2, 32).toInt()).toString();
 }
 
 class DataWidgetProperties extends HiveObject {
-  DataWidgetProperties();
+  DataWidgetProperties({
+    this.dataType = DataType.unknown,
+    this.showImage = true,
+    this.image,
+    this.imageSize = 60,
+    this.fontSize = 36,
+    this.textColor = colorWhite,
+    this.textPaddingLeft = 14,
+    this.font = 'Monaco',
+    this.position = const Tuple2Double(275, 150),
+    this.unit = '',
+    this.style = 0,
+    this.textShadow = false,
+    this.textShadowRadius = 8,
+    this.textStroke = false,
+    this.textStrokeWidth = 1,
+    this.textPaddingTop = 12,
+    this.unitFontSize = 24,
+    this.decimals = 1,
+    this.animated = true,
+    Map<int, int>? heartRateRanges,
+    this.heartBeatSound,
+    this.textInsideImage = false,
+    this.dataSource = dataSourceWatch,
+    this.scaleFactor = 1,
+    this.fontWeight = 'FontWeight.w400',
+    this.vertical = false,
+    this.heartBeatSoundThreshold = 0,
+    this.text = 'Text',
+    this.colorImage = false,
+    this.useGradient = false,
+    this.gradientHighColor = colorRed,
+    this.gradientLowColor = colorGreen,
+    int? imageColor,
+    this.gradientLowValue = 40,
+    this.gradientHighValue = 220,
+  }) : heartRateRanges = heartRateRanges != null
+           ? Map<int, int>.of(heartRateRanges)
+           : {},
+       _imageColor = imageColor;
 
-  DataType dataType = DataType.unknown;
-  bool showImage = true;
+  DataType dataType;
+  bool showImage;
   Uint8List? image;
-  double imageSize = 60;
-  double fontSize = 36;
-  int textColor = colorWhite;
-  double textPaddingLeft = 14;
-  String font = 'Monaco';
-  Tuple2Double position = const Tuple2Double(275, 150);
-  String unit = '';
-  int style = 0;
-  bool textShadow = false;
-  double textShadowRadius = 8;
-  bool textStroke = false;
-  double textStrokeWidth = 1;
-  double textPaddingTop = 12;
-  double unitFontSize = 24;
-  int decimals = 1;
-  bool animated = true;
-  Map<int, int> heartRateRanges = {};
+  double imageSize;
+  double fontSize;
+  int textColor;
+  double textPaddingLeft;
+  String font;
+  Tuple2Double position;
+  String unit;
+  int style;
+  bool textShadow;
+  double textShadowRadius;
+  bool textStroke;
+  double textStrokeWidth;
+  double textPaddingTop;
+  double unitFontSize;
+  int decimals;
+  bool animated;
+  Map<int, int> heartRateRanges;
   Uint8List? heartBeatSound;
-  bool? _textInsideImage;
-  String? _dataSource;
-  double? _scaleFactor;
-  String? _fontWeight;
-  bool? _vertical;
-  int? _heartBeatSoundThreshold;
-  String? _text;
-  bool? _colorImage;
-  bool? _useGradient;
-  int? _gradientHighColor;
-  int? _gradientLowColor;
+  bool textInsideImage;
+  String dataSource;
+  double scaleFactor;
+  String fontWeight;
+  bool vertical;
+  int heartBeatSoundThreshold;
+  String text;
+  bool colorImage;
+  bool useGradient;
+  int gradientHighColor;
+  int gradientLowColor;
   int? _imageColor;
-  int? _gradientLowValue;
-  int? _gradientHighValue;
-
-  bool get textInsideImage => _textInsideImage ?? false;
-  set textInsideImage(bool value) => _textInsideImage = value;
-
-  String get dataSource => _dataSource ?? dataSourceWatch;
-  set dataSource(String value) => _dataSource = value;
-
-  double get scaleFactor => _scaleFactor ?? 1;
-  set scaleFactor(double value) => _scaleFactor = value;
-
-  String get fontWeight => _fontWeight ?? 'FontWeight.w400';
-  set fontWeight(String value) => _fontWeight = value;
-
-  bool get vertical => _vertical ?? false;
-  set vertical(bool value) => _vertical = value;
-
-  int get heartBeatSoundThreshold => _heartBeatSoundThreshold ?? 0;
-  set heartBeatSoundThreshold(int value) => _heartBeatSoundThreshold = value;
-
-  String get text => _text ?? 'Text';
-  set text(String value) => _text = value;
-
-  bool get colorImage => _colorImage ?? false;
-  set colorImage(bool value) => _colorImage = value;
-
-  bool get useGradient => _useGradient ?? false;
-  set useGradient(bool value) => _useGradient = value;
-
-  int get gradientHighColor => _gradientHighColor ?? colorRed;
-  set gradientHighColor(int value) => _gradientHighColor = value;
-
-  int get gradientLowColor => _gradientLowColor ?? colorGreen;
-  set gradientLowColor(int value) => _gradientLowColor = value;
+  int gradientLowValue;
+  int gradientHighValue;
 
   int get imageColor => _imageColor ?? textColor;
   set imageColor(int value) => _imageColor = value;
-
-  int get gradientLowValue => _gradientLowValue ?? 40;
-  set gradientLowValue(int value) => _gradientLowValue = value;
-
-  int get gradientHighValue => _gradientHighValue ?? 220;
-  set gradientHighValue(int value) => _gradientHighValue = value;
 
   (DataType, String) get slot => (dataType, dataSource);
 
@@ -450,30 +441,27 @@ class DataWidgetProperties extends HiveObject {
 }
 
 class ChartWidgetProperties extends HiveObject {
-  ChartWidgetProperties();
-
   static const maxValuesToKeep = 500;
 
-  DataType dataType = DataType.unknown;
-  String dataSource = dataSourceWatch;
-  Tuple2Double position = const Tuple2Double(275, 150);
-  int rangeSeconds = 300;
-  int? _highColor;
-  int? _lowColor;
-  double? _width;
-  double? _height;
+  ChartWidgetProperties({
+    this.dataType = DataType.unknown,
+    this.dataSource = dataSourceWatch,
+    this.position = const Tuple2Double(275, 150),
+    this.rangeSeconds = 300,
+    this.highColor = colorRed,
+    this.lowColor = colorGreen,
+    this.width = 100,
+    this.height = 50,
+  });
 
-  int get highColor => _highColor ?? colorRed;
-  set highColor(int value) => _highColor = value;
-
-  int get lowColor => _lowColor ?? colorGreen;
-  set lowColor(int value) => _lowColor = value;
-
-  double get width => _width ?? 100;
-  set width(double value) => _width = value;
-
-  double get height => _height ?? 50;
-  set height(double value) => _height = value;
+  DataType dataType;
+  String dataSource;
+  Tuple2Double position;
+  int rangeSeconds;
+  int highColor;
+  int lowColor;
+  double width;
+  double height;
 
   (DataType, String) get slot => (dataType, dataSource);
 
@@ -513,16 +501,20 @@ class ChartWidgetProperties extends HiveObject {
 }
 
 class OverlayProfile extends HiveObject {
-  OverlayProfile();
+  OverlayProfile({
+    this.name = '',
+    List<DataWidgetProperties>? dataWidgetProperties,
+    List<ChartWidgetProperties>? chartWidgetProperties,
+  }) : dataWidgetProperties = dataWidgetProperties != null
+           ? List<DataWidgetProperties>.of(dataWidgetProperties)
+           : [],
+       chartWidgetProperties = chartWidgetProperties != null
+           ? List<ChartWidgetProperties>.of(chartWidgetProperties)
+           : [];
 
-  String name = '';
-  List<DataWidgetProperties> dataWidgetProperties = [];
-  List<ChartWidgetProperties>? _chartWidgetProperties = [];
-
-  List<ChartWidgetProperties> get chartWidgetProperties =>
-      _chartWidgetProperties ?? [];
-  set chartWidgetProperties(List<ChartWidgetProperties> value) =>
-      _chartWidgetProperties = value;
+  String name;
+  List<DataWidgetProperties> dataWidgetProperties;
+  List<ChartWidgetProperties> chartWidgetProperties;
 
   factory OverlayProfile.fromJson(Map json) {
     final profile = OverlayProfile()..name = json['name'] as String? ?? '';

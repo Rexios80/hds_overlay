@@ -7,6 +7,7 @@ import 'package:web/web.dart' as web;
 
 import 'connection.dart';
 import 'firebase_client.dart';
+import 'hive/hive_registrar.g.dart';
 import 'models.dart';
 
 enum EndPanel { none, pickData, pickChart, editData, editChart }
@@ -62,14 +63,7 @@ class AppStore extends ChangeNotifier {
 
   static Future<AppStore> open() async {
     if (!Hive.isAdapterRegistered(0)) {
-      Hive
-        ..registerAdapter(DataWidgetPropertiesAdapter())
-        ..registerAdapter(SettingsAdapter())
-        ..registerAdapter(DataTypeAdapter())
-        ..registerAdapter(Tuple2DoubleAdapter())
-        ..registerAdapter(OverlayProfileAdapter())
-        ..registerAdapter(FirebaseConfigAdapter())
-        ..registerAdapter(ChartWidgetPropertiesAdapter());
+      Hive.registerAdapters();
     }
 
     final settingsBox = await Hive.openBox<Settings>('settings');
