@@ -102,9 +102,8 @@ class AppStore extends ChangeNotifier {
   }
 
   void _importUrlConfig() {
-    final config = Uri.parse(
-      web.window.location.href,
-    ).queryParameters['config'];
+    final config = Uri.parse(web.window.location.href)
+        .queryParameters['config'];
     if (config == null || config.isEmpty || _sawUrlConfig) return;
     _sawUrlConfig = true;
     try {
