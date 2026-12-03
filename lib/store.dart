@@ -7,6 +7,7 @@ import 'package:web/web.dart' as web;
 
 import 'connection.dart';
 import 'firebase_client.dart';
+import 'hive/hive_registrar.g.dart';
 import 'models.dart';
 
 enum EndPanel { none, pickData, pickChart, editData, editChart }
@@ -59,17 +60,11 @@ class AppStore extends ChangeNotifier {
   List<ChartWidgetProperties> get charts => _charts.values.toList();
   List<OverlayProfile> get profiles => _profiles.values.toList();
   String get overlayId => firebaseConfig.overlayId;
+  String get cloudToken => firebaseConfig.cloudToken;
 
   static Future<AppStore> open() async {
     if (!Hive.isAdapterRegistered(0)) {
-      Hive
-        ..registerAdapter(DataWidgetPropertiesAdapter())
-        ..registerAdapter(SettingsAdapter())
-        ..registerAdapter(DataTypeAdapter())
-        ..registerAdapter(Tuple2DoubleAdapter())
-        ..registerAdapter(OverlayProfileAdapter())
-        ..registerAdapter(FirebaseConfigAdapter())
-        ..registerAdapter(ChartWidgetPropertiesAdapter());
+      Hive.registerAdapters();
     }
 
     final settingsBox = await Hive.openBox<Settings>('settings');
@@ -83,7 +78,14 @@ class AppStore extends ChangeNotifier {
     );
 
     if (settingsBox.isEmpty) await settingsBox.add(Settings());
-    if (firebaseBox.isEmpty) await firebaseBox.add(FirebaseConfig());
+    if (firebaseBox.isEmpty) {
+      await firebaseBox.add(FirebaseConfig(cloudToken: newId()));
+    }
+    final firebaseConfig = firebaseBox.values.first;
+    if (firebaseConfig.cloudToken.isEmpty) {
+      firebaseConfig.cloudToken = newId();
+      await firebaseConfig.save();
+    }
     if (dataBox.isEmpty) {
       await dataBox.add(
         DataWidgetProperties()
@@ -94,7 +96,7 @@ class AppStore extends ChangeNotifier {
 
     final store = AppStore._(
       settingsBox.values.first,
-      firebaseBox.values.first,
+      firebaseConfig,
       dataBox,
       chartBox,
       profileBox,
@@ -108,9 +110,8 @@ class AppStore extends ChangeNotifier {
   }
 
   void _importUrlConfig() {
-    final config = Uri.parse(
-      web.window.location.href,
-    ).queryParameters['config'];
+    final config = Uri.parse(web.window.location.href)
+        .queryParameters['config'];
     if (config == null || config.isEmpty || _sawUrlConfig) return;
     _sawUrlConfig = true;
     try {
@@ -396,18 +397,17 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  String regenerateOverlayId() {
+  void regenerateOverlayId() {
     firebaseConfig.generateOverlayId();
     unawaited(firebaseConfig.save());
     notifyListeners();
-    return firebaseConfig.overlayId;
   }
 
   void startConnection() {
     final generation = ++_connectionGeneration;
     unawaited(_connection?.stop());
     final LiveConnection connection = settings.hdsCloud
-        ? RtdConnection(this, firebase)
+        ? CloudSocketConnection(this)
         : SocketConnection(this);
     _connection = connection;
     unawaited(
