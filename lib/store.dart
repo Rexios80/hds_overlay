@@ -407,7 +407,7 @@ class AppStore extends ChangeNotifier {
     final generation = ++_connectionGeneration;
     unawaited(_connection?.stop());
     final LiveConnection connection = settings.hdsCloud
-        ? CloudSocketConnection(this)
+        ? DualCloudConnection(this, firebase)
         : SocketConnection(this);
     _connection = connection;
     unawaited(
