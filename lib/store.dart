@@ -426,11 +426,7 @@ class AppStore extends ChangeNotifier {
     final typeName = parts[0];
     final value = parts[1];
     if (!local) {
-      firebase.logDataReceived(
-        hdsCloud: settings.hdsCloud,
-        dataType: typeName,
-        dataSource: source,
-      );
+      firebase.logDataReceived(hdsCloud: settings.hdsCloud, dataType: typeName);
     }
     final type = dataTypeFromName(typeName);
     if (type == DataType.unknown) {
