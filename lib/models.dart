@@ -216,7 +216,8 @@ class Settings({
   static const defaultPort = 3476;
 }
 
-class FirebaseConfig({String? overlayId}) extends HiveObject {
+class FirebaseConfig({String? overlayId, var String cloudToken = ''})
+    extends HiveObject {
   String overlayId;
 
   this : overlayId = overlayId ?? _generateOverlayId();

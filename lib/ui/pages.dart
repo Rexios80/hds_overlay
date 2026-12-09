@@ -181,19 +181,12 @@ class _SettingsPageState extends State<SettingsPage> {
                 unawaited(store.saveSettings((item) => item.darkMode = value)),
           ),
           div(classes: 'divider', []),
-          switchRow('HDS Cloud', settings.hdsCloud, (value) {
-            unawaited(store.saveSettings((item) => item.hdsCloud = value));
-            if (value) {
-              unawaited(
-                store.firebase.ensureSignedIn().catchError((Object error) {
-                  store.addLog(
-                    LogLevel.error,
-                    'Unable to sign in to HDS Cloud',
-                  );
-                }),
-              );
-            }
-          }),
+          switchRow(
+            'HDS Cloud',
+            settings.hdsCloud,
+            (value) =>
+                unawaited(store.saveSettings((item) => item.hdsCloud = value)),
+          ),
           if (!settings.hdsCloud) ...[
             div(classes: 'divider', []),
             fieldRow(
