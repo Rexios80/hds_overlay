@@ -44,15 +44,10 @@ class FirebaseClient {
     _logEvent('screen_view', {'firebase_screen': path});
   }
 
-  void logDataReceived({
-    required bool hdsCloud,
-    required String dataType,
-    required String dataSource,
-  }) {
+  void logDataReceived({required bool hdsCloud, required String dataType}) {
     _logEvent('data_received', {
       'hds_cloud_enabled': hdsCloud,
       'data_type': dataType,
-      'data_source': dataSource,
     });
   }
 

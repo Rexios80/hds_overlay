@@ -1,1 +1,14 @@
-The Health Data Server application reads the health data the user provides consent for access. It reads this health data from the built in sensors provided by the devices. This data is only stored such that it can be processed by endpoints the user provides.
+Health Data Server Privacy Policy
+
+Health Data Server (watch apps, iOS app, desktop relay, and https://hds.dev) is developed by Aaron DeLory (Rexios).
+
+Health Data
+Health Data Server reads only the health and sensor data you grant permission to access and sends it in real time to the destination you configure (HDS Cloud or your own endpoint). Health data is never stored on our servers, sold, or used for ads. HDS Cloud relays live readings over HTTPS/WSS without persisting them, and overlay readings exist only in browser memory while open. On Apple Watch, workouts are saved to Apple Health only if you enable that option.
+
+Accounts, Storage & Third Parties
+Health Data Server has no user accounts and collects no personally identifiable information. Settings and overlay configs/media are stored locally on your device or browser, and HDS Cloud stores only a random overlay ID and anonymous routing token to prevent collisions. The apps use Google Firebase (Crashlytics on watch apps; anonymous Analytics without health values or client names on Wear OS and web; Performance Monitoring on Wear OS), Cloudflare (HDS Cloud), Apple StoreKit (iOS/watchOS purchases), Google Fonts (only for custom fonts), and GitHub (desktop update check).
+
+Data Deletion
+Because Health Data Server does not use accounts or store personally identifiable data, there is no server-side data deletion request process. Delete local data anytime by clearing app storage, clearing browser site data for hds.dev, or uninstalling the app, and revoke health permissions in your device settings. Anonymous Firebase diagnostics expire automatically under Google's retention policies.
+
+Contact: Aaron DeLory (Rexios) - rexios@rexios.dev
